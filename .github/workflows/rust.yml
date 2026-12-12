@@ -17,3 +17,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify shipped Rust runtime
         run: cargo test --locked --all-targets
+      - name: Check fresh synthetic pipeline output verification
+        run: python3 scripts/test_verify_outputs.py
