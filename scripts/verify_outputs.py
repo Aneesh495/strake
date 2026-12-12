@@ -9,6 +9,7 @@ import os
 import sys
 import glob
 import subprocess
+from tempfile import TemporaryDirectory
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APL_DIR = os.path.join(BASE_DIR, "apl")
@@ -65,21 +66,21 @@ def run_cargo_tests():
 
 def run_pipeline_test():
     log("Executing reference pipeline 'strake pipeline cardiac'...")
-    output_pgm = os.path.join(BASE_DIR, "cardiac_test.pgm")
-    cmd = ["cargo", "run", "--release", "--", "pipeline", "cardiac", "-o", output_pgm]
-    res = subprocess.run(cmd, cwd=BASE_DIR, capture_output=True, text=True)
-    if res.returncode != 0:
-        print("ERROR: pipeline execution failed:")
-        print(res.stdout)
-        print(res.stderr)
-        sys.exit(1)
+    with TemporaryDirectory(prefix="strake-verify-") as output_dir:
+        output_pgm = os.path.join(output_dir, "cardiac_test.pgm")
+        cmd = ["cargo", "run", "--release", "--", "pipeline", "cardiac", "-o", output_pgm]
+        res = subprocess.run(cmd, cwd=BASE_DIR, capture_output=True, text=True)
+        if res.returncode != 0:
+            print("ERROR: pipeline execution failed:")
+            print(res.stdout)
+            print(res.stderr)
+            sys.exit(1)
     
-    if not os.path.exists(output_pgm) or os.path.getsize(output_pgm) < 1000:
-        print(f"ERROR: Output PGM file {output_pgm} is missing or empty!")
-        sys.exit(1)
+        if not os.path.exists(output_pgm) or os.path.getsize(output_pgm) < 1000:
+            print(f"ERROR: Output PGM file {output_pgm} is missing or empty!")
+            sys.exit(1)
     
-    log(f"Cardiac pipeline generated valid PGM image ({os.path.getsize(output_pgm):,} bytes).")
-    os.remove(output_pgm)
+        log(f"Cardiac pipeline generated valid PGM image ({os.path.getsize(output_pgm):,} bytes).")
 
 def main():
     print("============================================================")
