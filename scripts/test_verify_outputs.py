@@ -19,5 +19,23 @@ class PipelineVerifierTest(unittest.TestCase):
             self.assertTrue(stale.exists(), "unrelated previous result must be left alone")
 
 
+    def test_rejects_plausibly_large_file_that_is_not_a_16_bit_raster(self):
+        def run_with_output(data):
+            def fake_pipeline(command, **kwargs):
+                Path(command[-1]).write_bytes(data)
+                return type("Result", (), {"returncode": 0})()
+            with patch.object(verify_outputs.subprocess, "run", side_effect=fake_pipeline):
+                verify_outputs.run_pipeline_test()
+
+        head = b"P5\n# synthetic example\n30 20\n65535\n"
+        pixels = b"\x0a\x20" * 600
+        run_with_output(head + pixels)
+        for bad in (b"x" * 1200, head + pixels[:-2], head + pixels + b"\x00",
+                    head.replace(b"65535", b"255") + pixels):
+            with self.subTest(prefix=bad[:40]):
+                with self.assertRaises(SystemExit):
+                    run_with_output(bad)
+
+
 if __name__ == "__main__":
     unittest.main()
