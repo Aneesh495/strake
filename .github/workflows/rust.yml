@@ -19,3 +19,6 @@ jobs:
         run: cargo test --locked --all-targets
       - name: Check fresh synthetic pipeline output verification
         run: python3 scripts/test_verify_outputs.py
+      - name: Verify a raster rendered by the shipped runtime
+        working-directory: scripts
+        run: python3 -c 'from verify_outputs import run_pipeline_test; run_pipeline_test()'
