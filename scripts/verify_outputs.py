@@ -64,6 +64,29 @@ def run_cargo_tests():
         sys.exit(1)
     log("All unit & integration tests passed.")
 
+def read_pgm_dimensions(filename):
+    """Check the exact binary P5 format emitted by Strake's 16-bit exporter."""
+    with open(filename, "rb") as fp:
+        if fp.readline(256).strip() != b"P5":
+            raise ValueError("expected a binary P5 header")
+        size = fp.readline(256)
+        while size.startswith(b"#") and size.endswith(b"\n"):
+            size = fp.readline(256)
+        dimensions = size.split()
+        if len(dimensions) != 2 or not all(item.isdigit() for item in dimensions):
+            raise ValueError("expected positive width and height")
+        width, height = (int(item) for item in dimensions)
+        if width <= 0 or height <= 0:
+            raise ValueError("dimensions must be positive")
+        maxval = fp.readline(256)
+        if not maxval.endswith(b"\n") or maxval.strip() != b"65535":
+            raise ValueError("expected maxval 65535")
+        available = os.fstat(fp.fileno()).st_size - fp.tell()
+        if available != width * height * 2:
+            raise ValueError(f"wrong raster length: {available} bytes for {width}x{height}")
+        return width, height
+
+
 def run_pipeline_test():
     log("Executing reference pipeline 'strake pipeline cardiac'...")
     with TemporaryDirectory(prefix="strake-verify-") as output_dir:
@@ -76,11 +99,14 @@ def run_pipeline_test():
             print(res.stderr)
             sys.exit(1)
     
-        if not os.path.exists(output_pgm) or os.path.getsize(output_pgm) < 1000:
-            print(f"ERROR: Output PGM file {output_pgm} is missing or empty!")
+        try:
+            width, height = read_pgm_dimensions(output_pgm)
+        except (OSError, ValueError) as error:
+            print(f"ERROR: Invalid pipeline PGM output: {error}")
             sys.exit(1)
-    
-        log(f"Cardiac pipeline generated valid PGM image ({os.path.getsize(output_pgm):,} bytes).")
+
+        log(f"Cardiac pipeline generated a {width}x{height} 16-bit PGM raster.")
+
 
 def main():
     print("============================================================")
