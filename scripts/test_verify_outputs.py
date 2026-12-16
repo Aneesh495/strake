@@ -27,11 +27,12 @@ class PipelineVerifierTest(unittest.TestCase):
             with patch.object(verify_outputs.subprocess, "run", side_effect=fake_pipeline):
                 verify_outputs.run_pipeline_test()
 
-        head = b"P5\n# synthetic example\n30 20\n65535\n"
-        pixels = b"\x0a\x20" * 600
+        head = b"P5\n# synthetic example\n96 96\n65535\n"
+        pixels = b"\x0a\x20" * (96 * 96)
         run_with_output(head + pixels)
         for bad in (b"x" * 1200, head + pixels[:-2], head + pixels + b"\x00",
-                    head.replace(b"65535", b"255") + pixels):
+                    head.replace(b"65535", b"255") + pixels,
+                    head.replace(b"96 96", b"192 48") + pixels):
             with self.subTest(prefix=bad[:40]):
                 with self.assertRaises(SystemExit):
                     run_with_output(bad)

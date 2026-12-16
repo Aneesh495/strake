@@ -101,6 +101,8 @@ def run_pipeline_test():
     
         try:
             width, height = read_pgm_dimensions(output_pgm)
+            if (width, height) != (96, 96):
+                raise ValueError(f"cardiac preset expects a 96x96 raster, got {width}x{height}")
         except (OSError, ValueError) as error:
             print(f"ERROR: Invalid pipeline PGM output: {error}")
             sys.exit(1)
