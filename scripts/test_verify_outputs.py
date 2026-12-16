@@ -1,6 +1,7 @@
 """The release verifier must use only the current command's output."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -8,6 +9,17 @@ import verify_outputs
 
 
 class PipelineVerifierTest(unittest.TestCase):
+    def test_repository_does_not_track_python_bytecode(self):
+        root = Path(__file__).resolve().parents[1]
+        if not (root / ".git").exists():
+            self.skipTest("source archive has no Git index")
+        tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=root, text=True)
+        artifacts = [path for path in tracked.split("\0")
+                     if "__pycache__" in Path(path).parts or path.endswith(".pyc")]
+        self.assertEqual(artifacts, [], "generated Python bytecode belongs outside Git")
+        subprocess.run(["git", "check-ignore", "scripts/__pycache__/probe.pyc"],
+                       cwd=root, check=True, capture_output=True)
+
     def test_previous_output_cannot_make_a_noop_pipeline_pass(self):
         with TemporaryDirectory() as directory:
             stale = Path(directory, "cardiac_test.pgm")
